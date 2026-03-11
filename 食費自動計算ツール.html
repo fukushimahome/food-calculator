@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🛒 食費自動計算ツール</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root {
+  --green-dark:#1b5e20; --green-mid:#2e7d32; --green-main:#43a047;
+  --green-light:#a5d6a7; --green-pale:#e8f5e9; --green-paler:#f0faf2;
+  --text:#1a2e1a; --white:#fff; --shadow:0 4px 28px rgba(0,80,0,0.09);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif;
+  background:var(--green-paler);min-height:100vh;color:var(--text);padding:36px 16px 80px;}
+.wrap{max-width:760px;margin:0 auto;}
+.header{text-align:center;margin-bottom:36px;}
+.header .icon{font-size:48px;display:block;margin-bottom:8px;animation:float 3s ease-in-out infinite;}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.header h1{font-size:26px;font-weight:800;color:var(--green-dark);}
+.header p{color:#6b7c6b;font-size:14px;margin-top:6px;}
+.privacy-badge{display:inline-flex;align-items:center;gap:6px;background:#fff;
+  border:1.5px solid var(--green-light);border-radius:20px;padding:5px 14px;
+  font-size:12px;color:var(--green-mid);margin-top:10px;font-weight:600;}
+.card{background:var(--white);border-radius:18px;box-shadow:var(--shadow);
+  padding:24px 26px;margin-bottom:20px;animation:slideUp 0.35s ease both;}
+@keyframes slideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.card-title{font-size:15px;font-weight:700;color:var(--green-mid);}
+.tab-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;align-items:center;}
+.tab{padding:7px 16px;border-radius:20px;font-size:13px;font-weight:600;
+  cursor:pointer;border:2px solid transparent;transition:all 0.15s;
+  display:flex;align-items:center;gap:6px;}
+.tab.inactive{background:#f5f5f5;color:#888;border-color:#e0e0e0;}
+.tab.inactive:hover{background:#ececec;}
+.tab-del{background:none;border:none;cursor:pointer;font-size:14px;
+  opacity:0.6;line-height:1;padding:0;color:inherit;transition:opacity 0.15s;}
+.tab-del:hover{opacity:1;}
+.btn-new-cat{padding:7px 14px;border-radius:20px;font-size:13px;font-weight:600;
+  border:2px dashed #ccc;background:none;color:#aaa;cursor:pointer;transition:all 0.15s;}
+.btn-new-cat:hover{border-color:var(--green-main);color:var(--green-main);}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;min-height:32px;}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:20px;
+  padding:4px 12px;font-size:13px;border:1px solid;animation:popIn 0.2s ease;}
+@keyframes popIn{from{transform:scale(0.8);opacity:0}to{transform:scale(1);opacity:1}}
+.tag-remove{background:none;border:none;cursor:pointer;color:currentColor;
+  font-size:15px;line-height:1;padding:0 0 0 2px;opacity:0.5;transition:opacity 0.15s;}
+.tag-remove:hover{opacity:1;}
+.input-row{display:flex;gap:8px;}
+.input-row input{flex:1;padding:9px 14px;border-radius:10px;font-size:14px;
+  border:1.5px solid var(--green-light);outline:none;font-family:inherit;transition:border-color 0.2s;}
+.input-row input:focus{border-color:var(--green-main);}
+.btn-add{color:#fff;border:none;border-radius:10px;padding:9px 18px;
+  cursor:pointer;font-weight:700;font-size:14px;white-space:nowrap;transition:filter 0.15s,transform 0.1s;}
+.btn-add:hover{filter:brightness(0.9);}
+.btn-add:active{transform:scale(0.97);}
+.new-cat-form{display:none;gap:8px;align-items:center;flex-wrap:wrap;
+  background:#f9f9f9;border-radius:10px;padding:12px 14px;margin-top:12px;}
+.new-cat-form.open{display:flex;}
+.new-cat-form input{flex:1;min-width:120px;padding:8px 12px;border-radius:8px;
+  font-size:14px;border:1.5px solid #ddd;outline:none;font-family:inherit;}
+.color-picks{display:flex;gap:6px;}
+.color-dot{width:24px;height:24px;border-radius:50%;cursor:pointer;
+  border:3px solid transparent;transition:transform 0.1s,border-color 0.1s;}
+.color-dot:hover,.color-dot.selected{transform:scale(1.15);border-color:#333;}
+.btn-confirm{background:var(--green-main);color:#fff;border:none;
+  border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;}
+.btn-cancel-sm{background:none;border:1.5px solid #ddd;border-radius:8px;
+  padding:8px 12px;font-size:13px;color:#999;cursor:pointer;}
+.hint{color:#bbb;font-size:12px;margin-top:8px;}
+.dropzone{border:2.5px dashed var(--green-light);border-radius:14px;
+  padding:38px 20px;text-align:center;cursor:pointer;
+  background:var(--green-paler);transition:all 0.2s;}
+.dropzone:hover,.dropzone.drag{border-color:var(--green-main);background:#f1f8e9;}
+.dropzone .dz-icon{font-size:34px;margin-bottom:8px;}
+.dropzone p{color:#888;font-size:14px;}
+.file-ready{display:flex;align-items:center;justify-content:space-between;
+  background:var(--green-pale);border-radius:10px;
+  padding:10px 16px;margin-top:14px;font-size:14px;color:var(--green-mid);}
+.file-ready span{font-weight:600;}
+.extract-btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;}
+.btn-extract{flex:1;min-width:140px;padding:12px 10px;color:#fff;border:none;
+  border-radius:12px;font-size:14px;font-weight:700;cursor:pointer;
+  transition:filter 0.15s,transform 0.1s;box-shadow:0 3px 10px rgba(0,0,0,0.15);}
+.btn-extract:hover{filter:brightness(0.92);}
+.btn-extract:active{transform:scale(0.98);}
+.section-hidden{display:none !important;}
+.btn-reset{background:none;border:1.5px solid #ddd;border-radius:8px;
+  padding:5px 12px;font-size:12px;color:#999;cursor:pointer;
+  transition:all 0.15s;white-space:nowrap;}
+.btn-reset:hover{border-color:#e57373;color:#e57373;}
+.result-cat-label{font-size:13px;font-weight:700;border-radius:6px;
+  display:inline-block;padding:3px 12px;margin-bottom:14px;}
+.month-block{margin-bottom:20px;border-radius:14px;border:1.5px solid #e0f0e0;overflow:hidden;}
+.month-header{background:var(--green-pale);padding:10px 16px;
+  display:flex;justify-content:space-between;align-items:center;}
+.month-name{font-weight:700;color:var(--green-mid);font-size:14px;}
+.month-total{font-weight:800;color:var(--green-dark);font-size:17px;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{padding:7px 14px;text-align:left;color:#999;font-weight:500;background:#fafcfa;}
+th:last-child{text-align:right;}
+td{padding:7px 14px;color:#333;border-top:1px solid #f0f4f0;}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums;}
+tr:hover td{background:#f9fef9;}
+.grand-total{border-radius:14px;padding:18px 24px;
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.grand-label{color:#fff;font-size:15px;font-weight:700;}
+.grand-amount{color:#fff;font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;}
+.no-result{text-align:center;padding:26px;color:#bbb;font-size:14px;}
+.input-mode-tabs{display:flex;gap:0;margin-bottom:14px;border-radius:10px;overflow:hidden;border:1.5px solid var(--green-light);}
+.input-mode-tab{flex:1;padding:9px;text-align:center;font-size:13px;font-weight:600;
+  cursor:pointer;background:#f9f9f9;color:#999;transition:all 0.15s;border:none;}
+.input-mode-tab.active{background:var(--green-main);color:#fff;}
+.paste-area{width:100%;height:130px;padding:12px;border-radius:10px;font-size:12px;
+  border:1.5px solid var(--green-light);font-family:'Hiragino Sans','Yu Gothic',monospace;
+  resize:vertical;outline:none;transition:border-color 0.2s;color:#444;line-height:1.6;}
+.paste-area:focus{border-color:var(--green-main);}
+.paste-area::placeholder{color:#ccc;}
+.btn-parse{width:100%;padding:11px;margin-top:8px;
+  background:linear-gradient(135deg,var(--green-main),var(--green-mid));
+  color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;
+  cursor:pointer;transition:filter 0.15s;}
+.btn-parse:hover{filter:brightness(0.92);}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="header">
+  <span class="icon">🛒</span>
+  <h1>🛒 食費自動計算ツール</h1>
+  <p>カテゴリ別にお店を管理して、月別に集計します</p>
+  <div class="privacy-badge">🔒 データはすべてPC内で処理。外部送信なし。</div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <span class="card-title">🏪 カテゴリ・店リスト</span>
+    <button class="btn-reset" onclick="resetCurrentCat()">デフォルトに戻す</button>
+  </div>
+  <div class="tab-bar" id="tabBar"></div>
+  <div class="new-cat-form" id="newCatForm">
+    <input type="text" id="newCatName" placeholder="カテゴリ名（例：外食）" maxlength="12" />
+    <div class="color-picks" id="colorPicks"></div>
+    <button class="btn-confirm" onclick="confirmNewCat()">追加</button>
+    <button class="btn-cancel-sm" onclick="closeNewCatForm()">キャンセル</button>
+  </div>
+  <div class="tags" id="tags"></div>
+  <div class="input-row">
+    <input type="text" id="shopInput" placeholder="お店名を入力して追加" />
+    <button class="btn-add" id="btnAddShop" onclick="addShop()">追加</button>
+  </div>
+  <p class="hint">※「ご利用店名」にキーワードが含まれていれば一致します</p>
+</div>
+
+<div class="card">
+  <div class="card-title" style="margin-bottom:12px;">📄 明細データ</div>
+
+  <!-- モード切替タブ -->
+  <div class="input-mode-tabs">
+    <button class="input-mode-tab active" id="tabFile" onclick="switchInputMode('file')">📂 ファイル</button>
+    <button class="input-mode-tab" id="tabPaste" onclick="switchInputMode('paste')">📋 コピペ</button>
+  </div>
+
+  <!-- ファイルモード -->
+  <div id="modeFile">
+    <div class="dropzone" id="dropzone"
+      onclick="document.getElementById('fileInput').click()"
+      ondragover="onDragOver(event)" ondragleave="onDragLeave()" ondrop="onDrop(event)">
+      <div class="dz-icon">📂</div>
+      <p>CSV または Excel(.xlsx) をドラッグ＆ドロップ<br>またはクリックして選択</p>
+    </div>
+    <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none" onchange="onFileSelect(event)" />
+  </div>
+
+  <!-- コピペモード -->
+  <div id="modePaste" style="display:none;">
+    <p style="font-size:12px;color:#999;margin-bottom:8px;">
+      ブラウザの明細ページの表を選択してコピー（Ctrl+C）し、下に貼り付けてください。<br>
+      1行目に「ご利用店名」「ご利用金額」などの列名が含まれている必要があります。
+    </p>
+    <textarea class="paste-area" id="pasteArea" placeholder="ここに明細をペースト（Ctrl+V）"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;">
+      <button class="btn-parse" style="flex:1" onclick="parsePaste(false)">読み込む（リセット）</button>
+      <button class="btn-parse" style="flex:1;background:linear-gradient(135deg,#1976d2,#1565c0)" onclick="parsePaste(true)">➕ 追加する</button>
+    </div>
+  </div>
+
+  <div class="file-ready section-hidden" id="fileReady">
+    <span id="filename"></span>
+    <button class="btn-reset" onclick="resetFile()">取り消し</button>
+  </div>
+  <div class="extract-btns section-hidden" id="extractBtns"></div>
+</div>
+
+<div class="card section-hidden" id="resultCard">
+  <div class="card-head">
+    <span class="card-title">📊 集計結果</span>
+    <button class="btn-reset" onclick="resetResult()">閉じる</button>
+  </div>
+  <p style="font-size:13px;color:#999;margin-bottom:18px;" id="resultSummary"></p>
+  <div id="resultBody"></div>
+</div>
+
+</div>
+<script>
+const COL_NAME="ご利用店名", COL_AMOUNT="ご利用金額";
+const DATE_KEYWORDS=["利用日","日付","ご利用日","date","年月日","決済日","支払日"];
+const CAT_COLORS=["#43a047","#1976d2","#e65100","#6a1b9a","#00838f"];
+const CAT_PALE_BG=["#e8f5e9","#e3f2fd","#fff3e0","#f3e5f5","#e0f7fa"];
+const CAT_PALE_FG=["#2e7d32","#1565c0","#bf360c","#4a148c","#006064"];
+const CAT_PALE_BD=["#a5d6a7","#90caf9","#ffcc80","#ce93d8","#80deea"];
+
+const DEFAULT_CATEGORIES=[
+  {name:"食費",colorIdx:0,defaultShops:[
+    "ナフコ\u3000トミダ\u3000春岡店","ヤマナカ／フランテ","マックスバリュ本山",
+    "イオンタウン","マックスバリュ東海","八百鮮川原通店",
+    "サンエース春岡店","コープあいち\u3000本山","フィール\u3000シャンピアポート"
+  ]},
+  {name:"コンビニ",colorIdx:1,defaultShops:[
+    "セブンイレブン","ローソン","ファミリーマート","ミニストップ","デイリーヤマザキ"
+  ]}
+];
+
+let categories=DEFAULT_CATEGORIES.map(c=>({...c,shops:[...c.defaultShops]}));
+let activeCatIdx=0, rows=[], colDate="", newCatColorIdx=0;
+
+function renderColorPicks(){
+  document.getElementById("colorPicks").innerHTML=CAT_COLORS.map((c,i)=>
+    `<div class="color-dot ${i===0?"selected":""}" style="background:${c}" onclick="selectColor(${i})" id="cdot-${i}"></div>`
+  ).join("");
+  newCatColorIdx=0;
+}
+function selectColor(i){
+  newCatColorIdx=i;
+  document.querySelectorAll(".color-dot").forEach((d,j)=>d.classList.toggle("selected",j===i));
+}
+
+function renderTabs(){
+  const bar=document.getElementById("tabBar");
+  bar.innerHTML="";
+  categories.forEach((cat,i)=>{
+    const div=document.createElement("div");
+    const isActive=i===activeCatIdx;
+    div.className="tab "+(isActive?"active":"inactive");
+    if(isActive) div.style.cssText=`background:${CAT_COLORS[cat.colorIdx]};border-color:${CAT_COLORS[cat.colorIdx]};color:#fff;`;
+    div.innerHTML=`<span onclick="switchTab(${i})" style="cursor:pointer">${cat.name}</span>`+
+      (categories.length>1?`<button class="tab-del" onclick="deleteCat(event,${i})">×</button>`:"");
+    bar.appendChild(div);
+  });
+  const addBtn=document.createElement("button");
+  addBtn.className="btn-new-cat"; addBtn.textContent="+ カテゴリ追加";
+  addBtn.onclick=openNewCatForm; bar.appendChild(addBtn);
+  renderExtractBtns();
+}
+
+
+function switchInputMode(mode){
+  document.getElementById("modeFile").style.display = mode==="file" ? "" : "none";
+  document.getElementById("modePaste").style.display = mode==="paste" ? "" : "none";
+  document.getElementById("tabFile").classList.toggle("active", mode==="file");
+  document.getElementById("tabPaste").classList.toggle("active", mode==="paste");
+}
+
+function parsePaste(append){
+  const raw = document.getElementById("pasteArea").value.trim();
+  if(!raw){ alert("テキストが入力されていません"); return; }
+
+  const lines = raw.split(/\r?\n/).filter(l => l.trim());
+  if(lines.length === 0){ alert("データが空です"); return; }
+
+  const hasTabs = lines.some(l => l.includes("\t"));
+  const splitLine = l => hasTabs
+    ? l.split("\t").map(c => c.trim())
+    : l.trim().split(/\s{2,}/).map(c => c.trim());
+
+  const looksLikeDate = v => /^\d{2,4}[\/\-年]\d{1,2}/.test(v);
+  const looksLikeMoney = v => /^[\d,，]+$/.test(v.replace(/[￥¥]/g,""));
+
+  const newData = [];
+  for(let i=0; i<lines.length; i++){
+    const cols = splitLine(lines[i]);
+    if(cols.length < 3) continue;
+    const dateVal = cols[0], nameVal = cols[1], amtRaw = cols[2];
+    if(!looksLikeDate(dateVal) || !nameVal || !looksLikeMoney(amtRaw)) continue;
+    const row = {};
+    row[COL_NAME]   = nameVal;
+    row[COL_AMOUNT] = amtRaw.replace(/[,，￥¥]/g,"");
+    row["ご利用日"] = dateVal;
+    newData.push(row);
+  }
+
+  if(newData.length===0){
+    alert("有効なデータが見つかりませんでした。\nサンプル（先頭3行）:\n" + lines.slice(0,3).map(l=>l.substring(0,80)).join("\n"));
+    return;
+  }
+
+  colDate = "ご利用日";
+  if(append && rows.length > 0){
+    // 追加モード：既存データに結合
+    rows = rows.concat(newData);
+    const prevCount = rows.length - newData.length;
+    document.getElementById("filename").textContent =
+      "📄 累計 " + rows.length + "件（+" + newData.length + "件追加）";
+  } else {
+    // リセットモード
+    rows = newData;
+    document.getElementById("filename").textContent = "📄 コピペデータ（" + rows.length + "件）";
+  }
+
+  document.getElementById("pasteArea").value = "";
+  document.getElementById("fileReady").classList.remove("section-hidden");
+  document.getElementById("extractBtns").classList.remove("section-hidden");
+  document.getElementById("dropzone").style.display = "none";
+  document.getElementById("resultCard").classList.add("section-hidden");
+  renderExtractBtns();
+}
+function openNewCatForm(){
+  document.getElementById("newCatForm").classList.add("open");
+  document.getElementById("newCatName").focus();
+}
+function closeNewCatForm(){
+  document.getElementById("newCatForm").classList.remove("open");
+  document.getElementById("newCatName").value="";
+}
+function confirmNewCat(){
+  const name=document.getElementById("newCatName").value.trim();
+  if(!name){alert("カテゴリ名を入力してください");return;}
+  if(categories.find(c=>c.name===name)){alert("同じ名前がすでにあります");return;}
+  categories.push({name,colorIdx:newCatColorIdx,defaultShops:[],shops:[]});
+  activeCatIdx=categories.length-1;
+  closeNewCatForm(); renderColorPicks(); renderTabs(); renderTagsUI(); updateAddBtn();
+}
+
+function renderTagsUI(){
+  const cat=categories[activeCatIdx];
+  const ci=cat.colorIdx;
+  document.getElementById("tags").innerHTML=cat.shops.map(s=>{
+    const safe=s.replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+    return `<span class="tag" style="background:${CAT_PALE_BG[ci]};color:${CAT_PALE_FG[ci]};border-color:${CAT_PALE_BD[ci]}">${s}<button class="tag-remove" onclick="removeShop('${safe}')">×</button></span>`;
+  }).join("")||`<span style="color:#ccc;font-size:13px;">まだお店がありません</span>`;
+}
+function updateAddBtn(){
+  document.getElementById("btnAddShop").style.background=CAT_COLORS[categories[activeCatIdx].colorIdx];
+}
+function addShop(){
+  const input=document.getElementById("shopInput");
+  const v=input.value.trim();
+  const cat=categories[activeCatIdx];
+  if(v&&!cat.shops.includes(v)){cat.shops.push(v);renderTagsUI();}
+  input.value="";input.focus();
+}
+document.getElementById("shopInput").addEventListener("keydown",e=>{if(e.key==="Enter")addShop();});
+function removeShop(s){
+  const cat=categories[activeCatIdx];
+  cat.shops=cat.shops.filter(x=>x!==s); renderTagsUI();
+}
+function resetCurrentCat(){
+  const cat=categories[activeCatIdx];
+  if(!cat.defaultShops||!cat.defaultShops.length){alert("デフォルトのお店がありません");return;}
+  if(confirm(`「${cat.name}」をデフォルトに戻しますか？`)){cat.shops=[...cat.defaultShops];renderTagsUI();}
+}
+
+function onDragOver(e){e.preventDefault();document.getElementById("dropzone").classList.add("drag");}
+function onDragLeave(){document.getElementById("dropzone").classList.remove("drag");}
+function onDrop(e){e.preventDefault();onDragLeave();const f=e.dataTransfer.files[0];if(f)loadFile(f);}
+function onFileSelect(e){const f=e.target.files[0];if(f)loadFile(f);}
+
+function loadFile(file){
+  const ext=file.name.split(".").pop().toLowerCase();
+  if(ext==="csv"){
+    Papa.parse(file,{header:true,skipEmptyLines:true,encoding:"UTF-8",complete:res=>{
+      if(Object.keys(res.data[0]||{}).join("").includes("?")){
+        Papa.parse(file,{header:true,skipEmptyLines:true,encoding:"Shift-JIS",
+          complete:r2=>setupData(r2.data,file.name)});
+      }else{setupData(res.data,file.name);}
+    }});
+  }else{
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      const wb=XLSX.read(ev.target.result,{type:"array",cellDates:true});
+      setupData(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""}),file.name);
+    };
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+function setupData(data,name){
+  const headers=Object.keys(data[0]||{});
+  colDate="";
+  for(const kw of DATE_KEYWORDS){const f=headers.find(h=>h.includes(kw));if(f){colDate=f;break;}}
+  if(!colDate&&headers.length>0)colDate=headers[0];
+  const hasName=headers.includes(COL_NAME), hasAmount=headers.includes(COL_AMOUNT);
+  if(!hasName||!hasAmount){
+    alert(`⚠️ 必要な列が見つかりませんでした。\n「${COL_NAME}」${hasName?"✅":"❌"}\n「${COL_AMOUNT}」${hasAmount?"✅":"❌"}`);
+    return;
+  }
+  rows=data;
+  document.getElementById("filename").textContent="📄 "+name+`（${rows.length.toLocaleString()}件）`;
+  document.getElementById("fileReady").classList.remove("section-hidden");
+  document.getElementById("extractBtns").classList.remove("section-hidden");
+  document.getElementById("dropzone").style.display="none";
+  document.getElementById("resultCard").classList.add("section-hidden");
+  renderExtractBtns();
+}
+
+function renderExtractBtns(){
+  const c=document.getElementById("extractBtns");
+  if(!c)return;
+  c.innerHTML=categories.map((cat,i)=>
+    `<button class="btn-extract" style="background:${CAT_COLORS[cat.colorIdx]}" onclick="extract(${i})">${cat.name}を抽出</button>`
+  ).join("");
+}
+
+function resetFile(){
+  rows=[];colDate="";
+  document.getElementById("fileInput").value="";
+  document.getElementById("fileReady").classList.add("section-hidden");
+  document.getElementById("extractBtns").classList.add("section-hidden");
+  document.getElementById("dropzone").style.display="";
+  document.getElementById("resultCard").classList.add("section-hidden");
+}
+
+function parseDate(raw){
+  let month="不明",dateStr="";
+  if(raw instanceof Date){
+    month=`${raw.getFullYear()}/${String(raw.getMonth()+1).padStart(2,"0")}`;
+    dateStr=`${raw.getFullYear()}/${String(raw.getMonth()+1).padStart(2,"0")}/${String(raw.getDate()).padStart(2,"0")}`;
+  }else{
+    dateStr=String(raw||"");
+    const m=dateStr.match(/(\d{4})[\/\-年](\d{1,2})/)||dateStr.match(/^(\d{2})[\/\-](\d{1,2})/);
+    if(m)month=`${m[1]}/${m[2].padStart(2,"0")}`;
+  }
+  return{month,dateStr};
+}
+
+function extract(catIdx){
+  const cat=categories[catIdx];
+  const byMonth={};let matchedCount=0;
+  rows.forEach(row=>{
+    const shopName=String(row[COL_NAME]||"");
+    if(!cat.shops.some(s=>shopName.includes(s)))return;
+    const amount=parseFloat(String(row[COL_AMOUNT]||"").replace(/[^\d.-]/g,""))||0;
+    const{month,dateStr}=parseDate(row[colDate]);
+    if(!byMonth[month])byMonth[month]={total:0,items:[]};
+    byMonth[month].total+=amount;
+    byMonth[month].items.push({shop:shopName,amount,date:dateStr});
+    matchedCount++;
+  });
+  renderResults(byMonth,matchedCount,cat);
+}
+
+function renderResults(byMonth,matchedCount,cat){
+  const ci=cat.colorIdx;
+  document.getElementById("resultSummary").textContent=
+    `「${cat.name}」カテゴリで ${matchedCount.toLocaleString()} 件が抽出されました`;
+  const body=document.getElementById("resultBody");
+  if(matchedCount===0){
+    body.innerHTML=`<div class="no-result">😶 該当する明細が見つかりませんでした。<br>店リストのキーワードを確認してください。</div>`;
+    document.getElementById("resultCard").classList.remove("section-hidden");
+    return;
+  }
+  let totalAll=0;
+  let html=`<div class="result-cat-label" style="background:${CAT_PALE_BG[ci]};color:${CAT_PALE_FG[ci]};border:1px solid ${CAT_PALE_BD[ci]}">${cat.name}</div>`;
+  Object.keys(byMonth).sort().forEach(month=>{
+    const{total,items}=byMonth[month];
+    totalAll+=total;
+    html+=`<div class="month-block">
+      <div class="month-header">
+        <span class="month-name">📅 ${month}</span>
+        <span class="month-total">¥${Math.round(total).toLocaleString()}</span>
+      </div>
+      <table><thead><tr><th>日付</th><th>店名</th><th>金額</th></tr></thead><tbody>
+        ${items.map(it=>`<tr><td style="color:#aaa">${it.date}</td><td>${it.shop}</td><td>¥${Math.round(it.amount).toLocaleString()}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  });
+  html+=`<div class="grand-total" style="background:${CAT_COLORS[ci]};box-shadow:0 4px 14px ${CAT_COLORS[ci]}55">
+    <span class="grand-label">${cat.name} 合計</span>
+    <span class="grand-amount">¥${Math.round(totalAll).toLocaleString()}</span>
+  </div>`;
+  body.innerHTML=html;
+  document.getElementById("resultCard").classList.remove("section-hidden");
+  document.getElementById("resultCard").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+function resetResult(){document.getElementById("resultCard").classList.add("section-hidden");}
+
+// Init
+renderColorPicks();
+renderTabs();
+renderTagsUI();
+updateAddBtn();
+</script>
+</body>
+</html>
